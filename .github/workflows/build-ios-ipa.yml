@@ -1,0 +1,25 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack project zip
+        run: python3 -c "import zipfile; z=zipfile.ZipFile('DailyClock2027-iOS-App-Blank.zip'); z.extractall('app', [n for n in z.namelist() if n.startswith(('project.yml','DailyClockApp/','DailyClockWidget/','Shared/'))])"
+      - name: Install XcodeGen and generate project
+        run: brew install xcodegen && cd app && xcodegen generate
+      - name: Build unsigned iOS app
+        run: cd app && xcodebuild -project DailyClock2027.xcodeproj -scheme DailyClockApp -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" clean build
+      - name: Package IPA
+        run: mkdir -p Payload && cp -r app/build/Build/Products/Release-iphoneos/DailyClockApp.app Payload/ && ls -la Payload/DailyClockApp.app/PlugIns Payload/DailyClockApp.app/Web && zip -r DailyClock2027-unsigned.ipa Payload
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DailyClock2027-unsigned-ipa
+          path: DailyClock2027-unsigned.ipa
